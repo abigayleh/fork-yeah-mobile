@@ -2,34 +2,24 @@ import { useState } from 'react';
 import {
   View, Text, TouchableOpacity, StyleSheet, Modal, ActivityIndicator, ScrollView, TextInput, Alert,
 } from 'react-native';
-import { auth } from '../lib/firebase';
-import { createGroceryList, fetchGroceryLists, saveGroceryItems, type GroceryList as GList } from '../lib/groceryApi';
+import { type GroceryList as GList } from '../lib/groceryApi';
+import { useGroceryLists } from '../hooks/useGroceryLists';
 
 type Props = { visible: boolean; onClose: () => void; lines: string[] };
 
 // Turns a recipe's ingredient lines into grocery items and adds them to a chosen
 // list (deduping by name), or into a brand-new list.
 export default function AddToGroceryListModal({ visible, onClose, lines }: Props) {
-  const [lists, setLists] = useState<GList[]>([]);
-  const [loading, setLoading] = useState(false);
+  const { lists, loading, create, saveItems } = useGroceryLists();
   const [busyId, setBusyId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [newName, setNewName] = useState('');
 
   const cleanLines = Array.from(new Set(lines.map((l) => l.trim()).filter(Boolean)));
 
-  const load = async () => {
-    if (!auth.currentUser) return;
+  const reset = () => {
     setCreating(false);
     setNewName('');
-    setLoading(true);
-    try {
-      setLists(await fetchGroceryLists());
-    } catch {
-      Alert.alert('Error', 'Could not load your grocery lists.');
-    } finally {
-      setLoading(false);
-    }
   };
 
   const finish = (count: number) => {
@@ -37,39 +27,31 @@ export default function AddToGroceryListModal({ visible, onClose, lines }: Props
     Alert.alert('Added to grocery list', `${count} item${count === 1 ? '' : 's'} added.`);
   };
 
-  const addToList = async (list: GList) => {
+  const addToList = (list: GList) => {
+    const existing = new Set(list.items.map((i) => String(i.name || '').trim().toLowerCase()));
+    const additions = cleanLines
+      .filter((l) => !existing.has(l.toLowerCase()))
+      .map((name) => ({ name, checked: false }));
     setBusyId(list.id);
-    try {
-      const existing = new Set(list.items.map((i) => String(i.name || '').trim().toLowerCase()));
-      const additions = cleanLines
-        .filter((l) => !existing.has(l.toLowerCase()))
-        .map((name) => ({ name, checked: false }));
-      await saveGroceryItems(list.id, [...list.items, ...additions]);
-      finish(additions.length);
-    } catch {
-      Alert.alert('Error', 'Could not update the list.');
-    } finally {
-      setBusyId(null);
-    }
+    saveItems.mutate({ id: list.id, items: [...list.items, ...additions] }, {
+      onSuccess: () => finish(additions.length),
+      onSettled: () => setBusyId(null),
+    });
   };
 
-  const createWithItems = async () => {
+  const createWithItems = () => {
     const name = newName.trim();
-    if (!auth.currentUser || !name) return;
+    if (!name) return;
     setBusyId('__new__');
-    try {
-      // The create route takes names, not item objects.
-      await createGroceryList(name, cleanLines);
-      finish(cleanLines.length);
-    } catch {
-      Alert.alert('Error', 'Could not create the list.');
-    } finally {
-      setBusyId(null);
-    }
+    // The create route takes names, not item objects.
+    create.mutate({ name, itemNames: cleanLines }, {
+      onSuccess: () => finish(cleanLines.length),
+      onSettled: () => setBusyId(null),
+    });
   };
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} onShow={load}>
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} onShow={reset}>
       <View style={styles.overlay}>
         <View style={styles.card}>
           <Text style={styles.title}>Add to grocery list</Text>

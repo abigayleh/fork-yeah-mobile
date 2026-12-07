@@ -56,6 +56,8 @@ screen paint from disk, read through `useQuery` and add the key's prefix there.
 
 - The cache is tagged with the uid and wiped on sign-out; never persist outside it.
 - Restored data is plain JSON — Firestore `Timestamp`s come back without methods.
+- Grocery cards seed their editor from a possibly-stale cached list; `hooks/useGroceryAutosave.ts`
+  adopts the fresh copy when it lands, unless an edit is unsaved.
 - Spoonacular's terms allow storing only a recipe's **id, title and image**. Anything
   else (ingredients, instructions) must stay in memory.
 - Custom recipe photos are base64 inside the doc; strip them before persisting recipes.

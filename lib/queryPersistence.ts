@@ -21,6 +21,7 @@ export const firstPage = <T, P>(data: InfiniteData<T, P>): InfiniteData<T, P> =>
 const PERSISTED = new Map<string, Rule>([
   ['userContext', { keepUnused: true }],
   ['userRecipes', { keepUnused: true }],
+  ['groceryLists', { keepUnused: true }],
   ['browse', { project: firstPage }],
 ]);
 

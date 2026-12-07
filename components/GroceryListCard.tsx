@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Swipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 import EditableLinesList from './EditableLinesList';
 import QuickAddModal from './QuickAddModal';
 import { useGroceryItemsEditor, hydrateGroceryItems, type GroceryItem, type GroceryItemLine } from '../hooks/useGroceryItemsEditor';
+import { useGroceryAutosave } from '../hooks/useGroceryAutosave';
 import { sortGroceryByCategory } from '../lib/groceryCategories';
 
 type GroceryList = { id: string; name: string; items: GroceryItem[] };
@@ -15,7 +16,7 @@ type Props = {
   onToggleExpand: () => void;
   onRenameList: () => void;
   onDeleteList: () => void;
-  onSaveItems: (items: GroceryItem[]) => void;
+  onSaveItems: (items: GroceryItem[]) => Promise<unknown>;
   requestQuickAdd?: boolean;
   onQuickAddOpened?: () => void;
 };
@@ -25,19 +26,7 @@ export default function GroceryListCard({
   requestQuickAdd, onQuickAddOpened,
 }: Props) {
   const editor = useGroceryItemsEditor(list.items);
-  const isFirstRender = useRef(true);
-
-  // Autosaves on a short debounce rather than every keystroke, since this list
-  // persists on every change instead of behind an explicit "save" button.
-  useEffect(() => {
-    if (isFirstRender.current) {
-      isFirstRender.current = false;
-      return;
-    }
-    const timeout = setTimeout(() => onSaveItems(editor.toGroceryItems()), 600);
-    return () => clearTimeout(timeout);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [editor.items]);
+  useGroceryAutosave(editor, list.items, onSaveItems);
 
   const itemCount = editor.items.filter((item) => item.text.trim()).length;
 

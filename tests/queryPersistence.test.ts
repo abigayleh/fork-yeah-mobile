@@ -52,6 +52,16 @@ describe('persistQueryCache + restoreQueryCache', () => {
     expect(next.getQueryData(key)).toEqual({ pages: [{ recipes: ['a'] }], pageParams: [0] });
   });
 
+  it('keeps grocery lists so the tab paints on launch', async () => {
+    const client = new QueryClient();
+    const key = ['groceryLists', 'alice'];
+    const lists = [{ id: 'l1', name: 'Weekly', items: [{ name: 'eggs', checked: false }] }];
+    client.setQueryData(key, lists);
+    await persistQueryCache(client, 'alice');
+
+    expect((await relaunch('alice')).getQueryData(key)).toEqual(lists);
+  });
+
   it('discards a cache that belongs to a different account', async () => {
     const client = new QueryClient();
     client.setQueryData(CONTEXT_KEY, context);
