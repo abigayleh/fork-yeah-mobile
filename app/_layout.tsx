@@ -7,8 +7,6 @@ import { QueryClient, QueryClientProvider, focusManager } from '@tanstack/react-
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { AuthProvider, useAuth } from '../contexts/AuthContext';
 import LoginForm from '../components/LoginForm';
-import LockGate from '../components/LockGate';
-import OnboardingGate from '../components/OnboardingGate';
 
 const queryClient = new QueryClient();
 
@@ -70,11 +68,7 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
-          <LockGate>
-            <OnboardingGate>
-              <RootNavigator />
-            </OnboardingGate>
-          </LockGate>
+          <RootNavigator />
         </AuthProvider>
       </QueryClientProvider>
     </GestureHandlerRootView>

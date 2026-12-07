@@ -37,10 +37,6 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "permissions": [
-        "android.permission.USE_BIOMETRIC",
-        "android.permission.USE_FINGERPRINT"
-      ],
       "package": "com.hammyinc.whatsfordinner"
     },
     "web": {
@@ -50,12 +46,6 @@
       "expo-router",
       "expo-web-browser",
       "expo-apple-authentication",
-      [
-        "expo-local-authentication",
-        {
-          "faceIDPermission": "Allow Whats for Dinner to use Face ID to unlock the app."
-        }
-      ],
       [
         "expo-image-picker",
         {

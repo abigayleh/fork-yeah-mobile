@@ -22,7 +22,7 @@ Built with [Expo](https://expo.dev) + React Native, backed by Firebase, with rec
 - **Weekly meal planner** — Add any saved recipe to a breakfast, lunch, dinner, or snack slot on a clean weekly board.
 - **Smart grocery lists** — Keep multiple lists, check items off as you shop, and swipe to delete.
 - **Family sharing** — Invite family members by email; recipes, plans, and lists stay in sync for everyone.
-- **Private & secure** — Email/password, Sign in with Apple, and Google sign-in, with an optional Face ID / biometric lock on the whole app.
+- **Private & secure** — Email/password, Sign in with Apple, and Google sign-in.
 
 ## Tech stack
 
@@ -34,7 +34,7 @@ Built with [Expo](https://expo.dev) + React Native, backed by Firebase, with rec
 | Server state | [TanStack Query](https://tanstack.com/query) |
 | Forms | [React Hook Form](https://react-hook-form.com) |
 | Recipe data | [Spoonacular API](https://spoonacular.com/food-api) |
-| Native auth | Apple / Google sign-in, `expo-local-authentication` (Face ID) |
+| Native auth | Apple / Google sign-in |
 
 ## Getting started
 
@@ -44,7 +44,7 @@ Built with [Expo](https://expo.dev) + React Native, backed by Firebase, with rec
 - **Xcode** (for iOS) and/or **Android Studio** (for Android)
 - A [Spoonacular API key](https://spoonacular.com/food-api) (free tier works)
 
-> **Note:** This app uses native modules (Apple Sign-In, biometrics, dev client), so it runs on a **development build** — not Expo Go.
+> **Note:** This app uses native modules (Apple Sign-In, dev client), so it runs on a **development build** — not Expo Go.
 
 ### 1. Install dependencies
 
@@ -81,7 +81,7 @@ app/                      # Expo Router routes
 components/               # reusable UI (RecipeCard, GroceryListCard, …)
 contexts/AuthContext.tsx  # auth state, family data, folders
 hooks/                    # data + editor hooks (useBrowseRecipes, useGroceryItemsEditor, …)
-lib/                      # firebase.ts, familyData.ts, biometric.ts
+lib/                      # firebase.ts, familyData.ts
 store-assets/             # App Store screenshots
 ```
 

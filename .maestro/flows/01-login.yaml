@@ -27,9 +27,5 @@ name: Sign up and log in
 - tapOn:
     id: 'signup-submit'
 
-# Face ID onboarding only appears where biometrics are enrolled.
-- tapOn:
-    text: 'Not now'
-    optional: true
 - assertVisible: 'Saved Recipes'
 - takeScreenshot: .maestro/screenshots/04-signed-in
