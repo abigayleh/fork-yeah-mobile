@@ -7,11 +7,16 @@ import { QueryClient, QueryClientProvider, focusManager } from '@tanstack/react-
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { AuthProvider, useAuth } from '../contexts/AuthContext';
 import LoginForm from '../components/LoginForm';
+import { recordAppOpen } from '../lib/reviewPrompt';
 
 const queryClient = new QueryClient();
 
 // Native has no window focus: refresh stale queries when the app comes back to the foreground.
-AppState.addEventListener('change', (state) => focusManager.setFocused(state === 'active'));
+AppState.addEventListener('change', (state) => {
+  focusManager.setFocused(state === 'active');
+  if (state === 'active') recordAppOpen();
+});
+recordAppOpen();
 
 function RootNavigator() {
   const { user, loading, loginModalOpen, dismissLoginModal } = useAuth();
