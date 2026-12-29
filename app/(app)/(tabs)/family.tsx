@@ -3,44 +3,22 @@ import { View, Text, FlatList, TextInput, TouchableOpacity, StyleSheet, Activity
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../../contexts/AuthContext';
 import SettingsPanel from '../../../components/SettingsPanel';
+import FamilyCodeCard from '../../../components/FamilyCodeCard';
 
 type FamilyMember = { id?: string; userId?: string; name?: string; email?: string };
-type PendingInvitation = { id: string; email: string };
-
-// Only surface still-actionable invites: pending, with an expiresAt that hasn't
-// passed, and whose invitee isn't already a family member (the accept flow marks
-// invites accepted best-effort, so a stale 'pending' can outlive the join).
-// Invites with no expiresAt (legacy) or already expired are hidden.
-const toPendingInvitations = (invitations: unknown, memberEmails: Set<string>): PendingInvitation[] => {
-  if (!Array.isArray(invitations)) return [];
-  const now = Date.now();
-  return invitations
-    .map((invite) => {
-      if (!invite || typeof invite !== 'object') return null;
-      const c = invite as { id?: unknown; email?: unknown; status?: unknown; expiresAt?: { toMillis?: () => number } };
-      if (c.status !== 'pending') return null;
-      const expiresAtMs = c.expiresAt?.toMillis?.() ?? null;
-      if (expiresAtMs === null || expiresAtMs < now) return null;
-      const id = String(c.id || '').trim();
-      const email = String(c.email || '').trim();
-      if (!id || !email) return null;
-      if (memberEmails.has(email.toLowerCase())) return null;
-      return { id, email };
-    })
-    .filter((invite): invite is PendingInvitation => invite !== null);
-};
 
 export default function FamilyScreen() {
-  const { user, getCurrentUserProfile, getFamilyForCurrentUser, getUsersByIds, inviteFamilyMember, getFamilyInvitations, removeFamilyMember } = useAuth();
+  const { user, getCurrentUserProfile, getFamilyForCurrentUser, getUsersByIds, joinFamily, removeFamilyMember } = useAuth();
 
   const [members, setMembers] = useState<FamilyMember[]>([]);
-  const [pendingInvitations, setPendingInvitations] = useState<PendingInvitation[]>([]);
+  const [familyId, setFamilyId] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  const [inviteOpen, setInviteOpen] = useState(false);
-  const [inviteEmail, setInviteEmail] = useState('');
-  const [inviting, setInviting] = useState(false);
+  const [joinOpen, setJoinOpen] = useState(false);
+  const [joinCode, setJoinCode] = useState('');
+  const [joining, setJoining] = useState(false);
+  const [joinError, setJoinError] = useState('');
 
   const [removingId, setRemovingId] = useState('');
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -51,7 +29,8 @@ export default function FamilyScreen() {
     setError('');
     try {
       const profile = await getCurrentUserProfile();
-      if (!profile?.familyId) { setMembers([]); setPendingInvitations([]); return; }
+      setFamilyId(String(profile?.familyId ?? ''));
+      if (!profile?.familyId) { setMembers([]); return; }
 
       const familyData = await getFamilyForCurrentUser();
       const userIds: string[] = Array.isArray(familyData?.users)
@@ -60,12 +39,7 @@ export default function FamilyScreen() {
             .filter(Boolean)
         : [];
 
-      const resolvedMembers = (await getUsersByIds(userIds) ?? []) as FamilyMember[];
-      setMembers(resolvedMembers);
-      const memberEmails = new Set(
-        resolvedMembers.map((m) => String(m.email || '').trim().toLowerCase()).filter(Boolean)
-      );
-      setPendingInvitations(toPendingInvitations(await getFamilyInvitations(), memberEmails));
+      setMembers((await getUsersByIds(userIds) ?? []) as FamilyMember[]);
     } catch (e) {
       setError((e as { message?: string }).message ?? 'Could not load family.');
     } finally {
@@ -75,21 +49,30 @@ export default function FamilyScreen() {
 
   useEffect(() => { loadFamily(); }, [user]);
 
-  const handleInvite = async () => {
-    if (!inviteEmail.trim()) return;
-    setInviting(true);
-    setError('');
+  const submitJoin = async () => {
+    setJoining(true);
+    setJoinError('');
     try {
-      await inviteFamilyMember(inviteEmail.trim());
-      setInviteOpen(false);
-      setInviteEmail('');
+      await joinFamily(joinCode);
+      setJoinOpen(false);
       await loadFamily();
     } catch (e) {
-      setError((e as { message?: string }).message ?? 'Could not create invitation.');
+      setJoinError((e as { message?: string }).message ?? 'Could not join that family.');
     } finally {
-      setInviting(false);
+      setJoining(false);
     }
   };
+
+  // Only ask when leaving would split you from other people.
+  const handleJoin = () => {
+    if (members.length <= 1) return submitJoin();
+    Alert.alert('Switch families?', "You'll leave your current family. Your own recipes and lists move with you.", [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Join', style: 'destructive', onPress: submitJoin },
+    ]);
+  };
+
+  const closeJoin = () => !joining && setJoinOpen(false);
 
   const handleRemove = (member: FamilyMember) => {
     const memberId = member.userId ?? member.id ?? '';
@@ -127,6 +110,8 @@ export default function FamilyScreen() {
 
       {error ? <Text style={styles.errorText}>{error}</Text> : null}
 
+      {familyId ? <FamilyCodeCard familyId={familyId} /> : null}
+
       {loading ? (
         <ActivityIndicator style={styles.loader} size="large" color="#0f766e" />
       ) : (
@@ -161,51 +146,36 @@ export default function FamilyScreen() {
             );
           }}
           ListEmptyComponent={<Text style={styles.emptyText}>No family members yet.</Text>}
-          ListFooterComponent={
-            pendingInvitations.length > 0 ? (
-              <View style={styles.pendingSection}>
-                <Text style={styles.pendingTitle}>Pending Invitations</Text>
-                {pendingInvitations.map((invite) => (
-                  <View key={invite.id} style={styles.memberRow}>
-                    <View style={styles.memberInfo}>
-                      <Text style={styles.memberEmail}>{invite.email}</Text>
-                    </View>
-                    <Text style={styles.pendingBadge}>Pending</Text>
-                  </View>
-                ))}
-              </View>
-            ) : null
-          }
         />
       )}
 
       <View style={styles.footer}>
-        <TouchableOpacity style={styles.inviteBtn} onPress={() => { setError(''); setInviteEmail(''); setInviteOpen(true); }}>
-          <Text style={styles.inviteBtnText}>+ Add Family Member</Text>
+        <TouchableOpacity style={styles.inviteBtn} onPress={() => { setJoinError(''); setJoinCode(''); setJoinOpen(true); }}>
+          <Text style={styles.inviteBtnText}>Join a Family</Text>
         </TouchableOpacity>
       </View>
 
-      <Modal visible={inviteOpen} transparent animationType="fade" onRequestClose={() => !inviting && setInviteOpen(false)}>
-        <TouchableOpacity style={styles.overlay} activeOpacity={1} onPress={() => !inviting && setInviteOpen(false)}>
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Add Family Member</Text>
-            <Text style={styles.modalSubtitle}>Enter their account email address.</Text>
+      <Modal visible={joinOpen} transparent animationType="fade" onRequestClose={closeJoin}>
+        <TouchableOpacity style={styles.overlay} activeOpacity={1} onPress={closeJoin}>
+          <TouchableOpacity style={styles.modalCard} activeOpacity={1}>
+            <Text style={styles.modalTitle}>Join a Family</Text>
+            <Text style={styles.modalSubtitle}>Enter the 6-digit code from a family member's Family tab.</Text>
+            {joinError ? <Text style={styles.modalError}>{joinError}</Text> : null}
             <TextInput
-              style={styles.input}
-              value={inviteEmail}
-              onChangeText={setInviteEmail}
-              placeholder="name@example.com"
-              keyboardType="email-address"
-              autoCapitalize="none"
-              autoComplete="email"
+              style={[styles.input, styles.codeInput]}
+              value={joinCode}
+              onChangeText={(text) => setJoinCode(text.replace(/\D/g, '').slice(0, 6))}
+              placeholder="123456"
+              keyboardType="number-pad"
+              autoFocus
             />
-            <TouchableOpacity style={[styles.inviteBtn, inviting && { opacity: 0.7 }]} onPress={handleInvite} disabled={inviting || !inviteEmail.trim()}>
-              <Text style={styles.inviteBtnText}>{inviting ? 'Adding...' : 'Add to Family'}</Text>
+            <TouchableOpacity style={[styles.inviteBtn, (joining || joinCode.length !== 6) && styles.disabled]} onPress={handleJoin} disabled={joining || joinCode.length !== 6}>
+              <Text style={styles.inviteBtnText}>{joining ? 'Joining...' : 'Join'}</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={styles.cancelBtn} onPress={() => !inviting && setInviteOpen(false)}>
+            <TouchableOpacity style={styles.cancelBtn} onPress={closeJoin}>
               <Text style={styles.cancelBtnText}>Cancel</Text>
             </TouchableOpacity>
-          </View>
+          </TouchableOpacity>
         </TouchableOpacity>
       </Modal>
 
@@ -228,9 +198,6 @@ const styles = StyleSheet.create({
   subtitle: { color: '#5e6a63', paddingHorizontal: 16, marginBottom: 16 },
   errorText: { color: '#9f1239', paddingHorizontal: 16, marginBottom: 8 },
   loader: { marginTop: 40 },
-  pendingSection: { marginTop: 20 },
-  pendingTitle: { fontSize: 15, fontWeight: '800', color: '#115e59', marginBottom: 4 },
-  pendingBadge: { backgroundColor: '#fef3c7', color: '#92400e', fontWeight: '700', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10, fontSize: 12, overflow: 'hidden' },
   list: { paddingHorizontal: 16, paddingBottom: 20 },
   memberRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: '#e4d9c5' },
   memberInfo: { flex: 1 },
@@ -245,6 +212,9 @@ const styles = StyleSheet.create({
   modalTitle: { fontSize: 20, fontWeight: '800', color: '#115e59', marginBottom: 6 },
   modalSubtitle: { color: '#5e6a63', marginBottom: 16 },
   input: { borderWidth: 1, borderColor: '#e4d9c5', borderRadius: 10, padding: 12, marginBottom: 14, backgroundColor: '#fff' },
+  codeInput: { fontSize: 24, letterSpacing: 6, textAlign: 'center' },
+  modalError: { color: '#9f1239', marginBottom: 10 },
+  disabled: { opacity: 0.7 },
   cancelBtn: { marginTop: 10, alignItems: 'center' },
   cancelBtnText: { color: '#5e6a63', fontWeight: '600' },
 });

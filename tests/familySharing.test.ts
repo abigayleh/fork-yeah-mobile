@@ -57,6 +57,15 @@ describe('family sharing', () => {
     expect(await readUsersByIds([uidA])).toEqual([]);
   });
 
+  // Codes are minted and redeemed only by the web API; a client could otherwise
+  // list every family's code or mint one pointing anywhere.
+  it('keeps family codes and join attempts away from clients', async () => {
+    await signIn('a@t.com');
+    await expectDenied(getDoc(doc(db, 'familyCodes', '123456')));
+    await expectDenied(setDoc(doc(db, 'familyCodes', '123456'), { familyId }));
+    await expectDenied(setDoc(doc(db, 'joinAttempts', uidA), { count: 0 }));
+  });
+
   it('gives an outsider none of the family recipes', async () => {
     await signIn('c@t.com');
     await expectDenied(fetchDocsForFamily('recipes', [uidA]));

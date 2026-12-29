@@ -70,6 +70,10 @@ service cloud.firestore {
     // /api/myGroceryLists* (requireUser + loadFamilyAccess ownership checks).
     match /mealPlans/{id}      { allow read, write: if false; }
     match /groceryLists/{id}   { allow read, write: if false; }
+    // familyCodes (code → familyId) and joinAttempts (per-user guess limit):
+    // minted and redeemed only by /api/family/code and /api/family/join.
+    match /familyCodes/{id}    { allow read, write: if false; }
+    match /joinAttempts/{id}   { allow read, write: if false; }
 
     // invitations: written only via firebase-admin; the acceptInvitation token
     // lookup now reads via admin too, so client reads are gated to family members.

@@ -2,10 +2,9 @@ import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type User } from 'firebase/auth';
 import { auth } from '../lib/firebase';
 import {
-  createInvitation, deleteAllUserData, markInvitationAccepted, readFamilyById,
-  readFamilyInvitations, readUserContext, readUsersByIds, removeFamilyMember,
-  sendInvitationEmail, writeUserProfile,
+  deleteAllUserData, readFamilyById, readUserContext, readUsersByIds, writeUserProfile,
 } from '../lib/userContext';
+import { joinFamilyByCode, removeFamilyMember } from '../lib/familyApi';
 
 const userContextQuery = (uid: string) =>
   queryOptions({ queryKey: ['userContext', uid], queryFn: () => readUserContext(uid) });
@@ -58,29 +57,19 @@ export function useUserDataContext(user: User | null) {
     return profile;
   };
 
-  const inviteFamilyMember = async (email: string) => {
-    const currentUser = auth.currentUser;
-    if (!currentUser) throw new Error('User not authenticated');
-    const profile = await getCurrentUserProfile();
-    if (!profile) throw new Error('You need a family before inviting members.');
-
-    const { invitedEmail, familyId, invitationToken, inviterName } = await createInvitation(profile, email);
-    await sendInvitationEmail(invitedEmail, inviterName, invitationToken);
-    return { invitedEmail, familyId, invitationToken };
-  };
-
-  const getFamilyInvitations = async () => {
-    const profile = await getCurrentUserProfile();
-    return profile?.familyId ? readFamilyInvitations(String(profile.familyId)) : [];
-  };
-
   const removeMember = async (memberUserId: string) => {
-    const currentUser = auth.currentUser;
-    if (!currentUser?.uid) throw new Error('User not authenticated');
-    const profile = await getCurrentUserProfile();
-    if (!profile?.familyId) throw new Error('No family found.');
-    await removeFamilyMember(currentUser.uid, String(profile.familyId), memberUserId);
+    await removeFamilyMember(memberUserId);
     await queryClient.invalidateQueries({ queryKey: ['userContext'] });
+  };
+
+  // Switching families changes whose data every screen shows, so refetch it all —
+  // except Spoonacular results, which aren't family data and cost API quota.
+  const joinFamily = async (code: string) => {
+    const name = String(data?.profile?.name || '') || undefined;
+    await joinFamilyByCode(code, name);
+    await queryClient.invalidateQueries({
+      predicate: ({ queryKey }) => !['browse', 'spoonacularRecipe'].includes(String(queryKey[0])),
+    });
   };
 
   return {
@@ -93,9 +82,7 @@ export function useUserDataContext(user: User | null) {
     getFamilyUserIdsForCurrentUser,
     getFamilyForCurrentUser,
     getUsersByIds: readUsersByIds,
-    inviteFamilyMember,
-    getFamilyInvitations,
-    markInvitationAccepted,
+    joinFamily,
     removeFamilyMember: removeMember,
     deleteAllUserData,
   };
