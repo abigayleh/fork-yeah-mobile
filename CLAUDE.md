@@ -47,6 +47,12 @@ hooks are thin state wrappers over it. Keep new Firestore access in `lib/`.
 Gotcha this suite exists for: a query the rules can't evaluate (any `list` on
 `families`) is denied outright, and a rules-disabled test suite will never see it.
 
+## Family membership
+
+Joining (6-digit family code) and removing members run on the web backend via
+`lib/familyApi.ts` — the rules freeze `users.familyId` client-side and deny client writes to
+`invitations`/`familyCodes`. Never write membership from the client.
+
 ## On-device cache
 
 Firestore's JS SDK has no disk persistence on React Native, so cold-start speed comes
