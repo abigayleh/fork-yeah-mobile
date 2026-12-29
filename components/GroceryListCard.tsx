@@ -7,8 +7,7 @@ import QuickAddModal from './QuickAddModal';
 import { useGroceryItemsEditor, hydrateGroceryItems, type GroceryItem, type GroceryItemLine } from '../hooks/useGroceryItemsEditor';
 import { useGroceryAutosave } from '../hooks/useGroceryAutosave';
 import { sortGroceryByCategory } from '../lib/groceryCategories';
-
-type GroceryList = { id: string; name: string; items: GroceryItem[] };
+import type { GroceryList } from '../lib/groceryApi';
 
 type Props = {
   list: GroceryList;
@@ -17,12 +16,14 @@ type Props = {
   onRenameList: () => void;
   onDeleteList: () => void;
   onSaveItems: (items: GroceryItem[]) => Promise<unknown>;
+  onDrag: () => void;
+  isDragging: boolean;
   requestQuickAdd?: boolean;
   onQuickAddOpened?: () => void;
 };
 
 export default function GroceryListCard({
-  list, expanded, onToggleExpand, onRenameList, onDeleteList, onSaveItems,
+  list, expanded, onToggleExpand, onRenameList, onDeleteList, onSaveItems, onDrag, isDragging,
   requestQuickAdd, onQuickAddOpened,
 }: Props) {
   const editor = useGroceryItemsEditor(list.items);
@@ -54,7 +55,7 @@ export default function GroceryListCard({
   };
 
   return (
-    <View style={styles.card}>
+    <View style={[styles.card, isDragging && styles.cardDragging]}>
       <Swipeable
         renderRightActions={() => (
           <TouchableOpacity style={styles.deleteAction} onPress={onDeleteList} accessibilityLabel={`Delete ${list.name}`}>
@@ -62,12 +63,15 @@ export default function GroceryListCard({
           </TouchableOpacity>
         )}
       >
-        <TouchableOpacity style={styles.headerRow} onPress={onToggleExpand} onLongPress={onRenameList}>
+        <TouchableOpacity style={[styles.headerRow, isDragging && styles.cardDragging]} onPress={onToggleExpand} onLongPress={onDrag}>
           <Ionicons name={expanded ? 'chevron-down' : 'chevron-forward'} size={18} color="#0f766e" />
           <View style={styles.headerText}>
             <Text style={styles.listName}>{list.name}</Text>
             <Text style={styles.itemCount}>{itemCount} item{itemCount === 1 ? '' : 's'}</Text>
           </View>
+          <TouchableOpacity onPress={onRenameList} hitSlop={8} accessibilityLabel={`Rename ${list.name}`}>
+            <Ionicons name="create-outline" size={18} color="#0f766e" />
+          </TouchableOpacity>
         </TouchableOpacity>
       </Swipeable>
 
@@ -118,6 +122,7 @@ export default function GroceryListCard({
 
 const styles = StyleSheet.create({
   card: { backgroundColor: '#fff', borderRadius: 12, marginBottom: 12, borderWidth: 1, borderColor: '#e4d9c5', overflow: 'hidden' },
+  cardDragging: { backgroundColor: '#ecfdf5' },
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 16, backgroundColor: '#fff' },
   headerText: { flex: 1 },
   listName: { fontWeight: '700', color: '#1f2421', fontSize: 16 },

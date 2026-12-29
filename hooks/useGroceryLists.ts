@@ -3,7 +3,7 @@ import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/r
 import { useAuth } from '../contexts/AuthContext';
 import {
   createGroceryList, deleteGroceryList, fetchGroceryLists,
-  renameGroceryList, saveGroceryItems, type GroceryList,
+  renameGroceryList, reorderGroceryLists, saveGroceryItems, type GroceryList,
 } from '../lib/groceryApi';
 import type { GroceryItem } from './useGroceryItemsEditor';
 
@@ -11,10 +11,12 @@ export const groceryListsQuery = (uid: string) =>
   queryOptions({ queryKey: ['groceryLists', uid], queryFn: fetchGroceryLists, staleTime: 60_000 });
 
 const NONE: GroceryList[] = [];
+const LAST = Number.MAX_SAFE_INTEGER;
 const fail = (message: string) => () => Alert.alert('Error', message);
 
 // Persisted to disk (lib/queryPersistence), so the lists paint on launch and refresh behind.
-// Writes are pessimistic: the cache only changes once the server confirms.
+// Writes are pessimistic (cache changes once the server confirms), except reorder:
+// a dropped card must stay put, so it's optimistic and rolls back on failure.
 export function useGroceryLists() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
@@ -50,11 +52,29 @@ export function useGroceryLists() {
     onError: fail('Could not save the list.'),
   });
 
+  const reorder = useMutation({
+    mutationFn: reorderGroceryLists,
+    onMutate: async (orderedIds: string[]) => {
+      await queryClient.cancelQueries({ queryKey });
+      const previous = queryClient.getQueryData<GroceryList[]>(queryKey);
+      const rank = new Map(orderedIds.map((id, index) => [id, index]));
+      update((lists) => lists
+        .map((l) => (rank.has(l.id) ? { ...l, order: rank.get(l.id) } : l))
+        .sort((a, b) => (a.order ?? LAST) - (b.order ?? LAST)));
+      return { previous };
+    },
+    onError: (_err, _ids, context) => {
+      queryClient.setQueryData(queryKey, context?.previous);
+      fail('Could not save the new list order.')();
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey }),
+  });
+
   return {
     lists: data ?? NONE,
     // Only true with nothing on disk yet; a cached copy shows while the refresh runs.
     loading: isPending && Boolean(user),
     loadFailed: isError && !data,
-    create, rename, remove, saveItems,
+    create, rename, remove, saveItems, reorder,
   };
 }

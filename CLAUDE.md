@@ -72,8 +72,9 @@ UTC+1 eastward; `tests/dateKey.test.ts` pins this and must pass under any `TZ`.
 ## Editable line lists
 
 `components/EditableLinesList.tsx` (grocery items, ingredients, steps) nests a
-`DraggableFlatList` in each screen's plain `ScrollView`; its pan is held inactive
-except mid-drag so rows don't swallow the scroll. Don't switch to the library's
+`DraggableFlatList` in each screen's plain `ScrollView` (on the grocery tab, inside an outer
+`DraggableFlatList` of list cards); each pan is held inactive except mid-drag by
+`hooks/useDragActivation.ts` so rows don't swallow the scroll. Don't switch to the library's
 `Nestable*` pair — it measures via `findNodeHandle`, which the new architecture
 rejects, so its drag auto-scroll misfires.
 

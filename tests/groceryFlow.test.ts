@@ -4,7 +4,7 @@ import { clearEmulatorData, auth, db, expectDenied, signUp } from './helpers/emu
 import { writeUserProfile } from '../lib/userContext';
 import { fetchDocsForFamily, withCurrentUser } from '../lib/familyData';
 import {
-  createGroceryList, deleteGroceryList, fetchGroceryLists, renameGroceryList, saveGroceryItems,
+  createGroceryList, deleteGroceryList, fetchGroceryLists, renameGroceryList, reorderGroceryLists, saveGroceryItems,
 } from '../lib/groceryApi';
 import { createMealPlan, deleteMealPlan, fetchMealPlans } from '../lib/mealPlanApi';
 
@@ -67,6 +67,28 @@ describe('grocery list API client', () => {
     const saved = await saveGroceryItems('list-1', [{ name: 'Milk', checked: false }]);
     expect(lastCall(itemsSpy).body).toEqual({ items: [{ name: 'Milk', checked: false }] });
     expect(saved).toEqual([{ name: 'Milk', checked: false }]);
+  });
+
+  it('sorts by saved order, then creation time for lists never reordered', async () => {
+    stubFetch({ groceryLists: [
+      { id: 'new', name: 'N', items: [], createdAt: { _seconds: 30 } },
+      { id: 'old', name: 'O', items: [], createdAt: { _seconds: 10 } },
+      { id: 'second', name: 'S', items: [], order: 1 },
+      { id: 'first', name: 'F', items: [], order: 0 },
+    ] });
+    const lists = await fetchGroceryLists();
+    expect(lists.map((l) => l.id)).toEqual(['first', 'second', 'old', 'new']);
+    expect(lists[0]).toEqual({ id: 'first', name: 'F', items: [], order: 0 });
+  });
+
+  it('reorders by sending the full id order to the reorder route', async () => {
+    const spy = stubFetch({ success: true });
+    await reorderGroceryLists(['b', 'a']);
+    const { url, options, body } = lastCall(spy);
+    expect(url).toContain('/api/myGroceryLists/reorder');
+    expect(options.method).toBe('PATCH');
+    expect((options.headers as Record<string, string>).Authorization).toMatch(/^Bearer .+/);
+    expect(body).toEqual({ orderedIds: ['b', 'a'] });
   });
 
   it('escapes the id in the path and deletes', async () => {

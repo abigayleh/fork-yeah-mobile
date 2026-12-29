@@ -1,14 +1,17 @@
 import { useEffect, useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, ActivityIndicator, Alert } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator, Alert } from 'react-native';
+import DraggableFlatList from 'react-native-draggable-flatlist';
 import { type GroceryList } from '../../../../lib/groceryApi';
 import GroceryListCard from '../../../../components/GroceryListCard';
 import NamePromptModal from '../../../../components/NamePromptModal';
 import { useGroceryLists } from '../../../../hooks/useGroceryLists';
+import { useDragActivation } from '../../../../hooks/useDragActivation';
 import { writeGrocerySnapshot } from '../../../../lib/widgetSnapshot';
 
 export default function GroceryListsScreen() {
-  const { lists, loading, loadFailed, create, rename, remove, saveItems } = useGroceryLists();
+  const { lists, loading, loadFailed, create, rename, remove, saveItems, reorder } = useGroceryLists();
+  const { activationDistance, onDragBegin, endDrag } = useDragActivation();
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
   const [createOpen, setCreateOpen] = useState(false);
   const [renamingList, setRenamingList] = useState<GroceryList | null>(null);
@@ -60,25 +63,34 @@ export default function GroceryListsScreen() {
       {loading ? (
         <ActivityIndicator style={styles.loader} size="large" color="#0f766e" />
       ) : (
-        <ScrollView contentContainerStyle={styles.list} automaticallyAdjustKeyboardInsets>
-          {lists.length === 0 ? (
-            <Text style={styles.emptyText}>No grocery lists yet. Create one!</Text>
-          ) : (
-            lists.map((item) => (
-              <GroceryListCard
-                key={item.id}
-                list={item}
-                expanded={expandedIds.has(item.id)}
-                onToggleExpand={() => toggleExpanded(item.id)}
-                onRenameList={() => setRenamingList(item)}
-                onDeleteList={() => remove.mutate(item.id)}
-                onSaveItems={(items) => saveItems.mutateAsync({ id: item.id, items })}
-                requestQuickAdd={pendingAddId === item.id}
-                onQuickAddOpened={() => setPendingAddId(null)}
-              />
-            ))
+        <DraggableFlatList
+          data={lists}
+          keyExtractor={(list) => list.id}
+          containerStyle={styles.fill}
+          contentContainerStyle={styles.list}
+          automaticallyAdjustKeyboardInsets
+          activationDistance={activationDistance}
+          onDragBegin={onDragBegin}
+          onDragEnd={({ data, from, to }) => {
+            endDrag();
+            if (from !== to) reorder.mutate(data.map((list) => list.id));
+          }}
+          ListEmptyComponent={<Text style={styles.emptyText}>No grocery lists yet. Create one!</Text>}
+          renderItem={({ item, drag, isActive }) => (
+            <GroceryListCard
+              list={item}
+              expanded={expandedIds.has(item.id)}
+              onToggleExpand={() => toggleExpanded(item.id)}
+              onRenameList={() => setRenamingList(item)}
+              onDeleteList={() => remove.mutate(item.id)}
+              onSaveItems={(items) => saveItems.mutateAsync({ id: item.id, items })}
+              onDrag={drag}
+              isDragging={isActive}
+              requestQuickAdd={pendingAddId === item.id}
+              onQuickAddOpened={() => setPendingAddId(null)}
+            />
           )}
-        </ScrollView>
+        />
       )}
 
       <NamePromptModal
@@ -109,6 +121,7 @@ const styles = StyleSheet.create({
   createBtn: { backgroundColor: '#0f766e', borderRadius: 10, paddingHorizontal: 14, paddingVertical: 8 },
   createBtnText: { color: '#fff', fontWeight: '700' },
   loader: { marginTop: 40 },
+  fill: { flex: 1 },
   list: { paddingHorizontal: 16, paddingBottom: 20 },
   emptyText: { textAlign: 'center', color: '#5e6a63', marginTop: 40 },
 });

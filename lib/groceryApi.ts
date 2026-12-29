@@ -1,7 +1,7 @@
 import { authedFetch } from './authedFetch';
 import type { GroceryItem } from '../hooks/useGroceryItemsEditor';
 
-export type GroceryList = { id: string; name: string; items: GroceryItem[] };
+export type GroceryList = { id: string; name: string; items: GroceryItem[]; order?: number };
 
 const parse = async (response: Response, action: string) => {
   if (!response.ok) throw new Error(`Could not ${action} (${response.status})`);
@@ -20,12 +20,21 @@ const toList = (raw: Record<string, unknown>): GroceryList => ({
   id: String(raw?.id ?? ''),
   name: String(raw?.name ?? ''),
   items: Array.isArray(raw?.items) ? (raw.items as GroceryItem[]) : [],
+  ...(typeof raw?.order === 'number' ? { order: raw.order } : {}),
 });
+
+type RawList = Record<string, any>;
+const createdSeconds = (raw: RawList) => raw?.createdAt?._seconds ?? raw?.createdAt?.seconds ?? 0;
+
+// Same order as the web: `order` first (unset sorts last), then creation time.
+const byListOrder = (a: RawList, b: RawList) =>
+  (a?.order ?? Number.MAX_SAFE_INTEGER) - (b?.order ?? Number.MAX_SAFE_INTEGER)
+  || createdSeconds(a) - createdSeconds(b);
 
 // The route derives the family from the caller's token, so no ids are sent.
 export const fetchGroceryLists = async (): Promise<GroceryList[]> => {
   const data = await parse(await authedFetch('/api/myGroceryLists'), 'load your grocery lists');
-  return (Array.isArray(data?.groceryLists) ? data.groceryLists : []).map(toList);
+  return (Array.isArray(data?.groceryLists) ? [...data.groceryLists] : []).sort(byListOrder).map(toList);
 };
 
 // Create takes item names as plain strings, not item objects.
@@ -45,6 +54,13 @@ export const renameGroceryList = async (id: string, name: string): Promise<void>
 export const saveGroceryItems = async (id: string, items: GroceryItem[]): Promise<GroceryItem[]> => {
   const data = await parse(await authedFetch(listPath(id), jsonRequest('PATCH', { items })), 'save the list');
   return Array.isArray(data?.items) ? (data.items as GroceryItem[]) : items;
+};
+
+export const reorderGroceryLists = async (orderedIds: string[]): Promise<void> => {
+  await parse(
+    await authedFetch('/api/myGroceryLists/reorder', jsonRequest('PATCH', { orderedIds })),
+    'reorder your lists',
+  );
 };
 
 export const deleteGroceryList = async (id: string): Promise<void> => {
