@@ -19,6 +19,7 @@ import { usePickImageBase64 } from '../../../hooks/usePickImageBase64';
 import { groupIngredientsBySections, groupSteps } from '../../../utils/recipeSections';
 import { getUnitType, detectDominantSystem, convertQuantity, convertToSystem, type UnitSystem } from '../../../utils/unitConversion';
 import { formatQuantityAsFraction } from '../../../utils/parseQuantity';
+import { toImageUri } from '../../../utils/imageUri';
 import { normalizeSteps, type CustomRecipe } from '../../../types/recipe';
 
 export default function MyRecipeDetailScreen() {
@@ -217,7 +218,7 @@ export default function MyRecipeDetailScreen() {
 
       {recipe.imageUrl ? (
         <View style={styles.imageWrap}>
-          <Image source={{ uri: recipe.imageUrl }} style={styles.image} resizeMode="cover" />
+          <Image source={{ uri: toImageUri(recipe.imageUrl) }} style={styles.image} resizeMode="cover" />
           <RecipeActions
             id={String(id ?? '')}
             isMyRecipe
@@ -299,7 +300,7 @@ export default function MyRecipeDetailScreen() {
                         <Text style={styles.stepNumber}>{stepNumber}</Text>
                         <View style={styles.stepMain}>
                           <Text style={styles.stepText}>{step.text}</Text>
-                          {step.imageUrl && <Image source={{ uri: step.imageUrl }} style={styles.stepImage} />}
+                          {step.imageUrl && <Image source={{ uri: toImageUri(step.imageUrl) }} style={styles.stepImage} />}
                         </View>
                       </View>
                     );
@@ -333,7 +334,7 @@ export default function MyRecipeDetailScreen() {
 
           <TouchableOpacity style={styles.imagePicker} onPress={handlePickImage}>
             {editImageUrl ? (
-              <Image source={{ uri: editImageUrl }} style={styles.image} resizeMode="cover" />
+              <Image source={{ uri: toImageUri(editImageUrl) }} style={styles.image} resizeMode="cover" />
             ) : (
               <Text style={styles.imagePickerText}>+ Add Photo</Text>
             )}

@@ -1,4 +1,5 @@
 import { addDays, startOfDay, toDateKey } from '../utils/dateKey';
+import { toImageUri } from '../utils/imageUri';
 import type { GroceryList } from './groceryApi';
 
 // The widget renders from a file and can never re-fetch, so every list it can expand
@@ -95,7 +96,7 @@ export function buildImageManifest(planned: Record<string, PlannedMeal>, from: D
       const file = imageCacheName(meal.recipeId, meal.image);
       if (!file || seen.has(file)) return [];
       seen.add(file);
-      return [{ file, url: meal.image }];
+      return [{ file, url: toImageUri(meal.image) }];
     });
 }
 

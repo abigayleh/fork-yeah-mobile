@@ -5,6 +5,7 @@ import { useAuth } from '../../../contexts/AuthContext';
 import { useIngredientLinesEditor, hydrateIngredientLines } from '../../../hooks/useIngredientLinesEditor';
 import { useStepsEditor } from '../../../hooks/useStepsEditor';
 import { usePickImageBase64 } from '../../../hooks/usePickImageBase64';
+import { toImageUri } from '../../../utils/imageUri';
 import { authedFetch } from '../../../lib/authedFetch';
 import IngredientLinesEditor from '../../../components/IngredientLinesEditor';
 import StepsEditor from '../../../components/StepsEditor';
@@ -133,7 +134,7 @@ export default function AddRecipeScreen() {
 
       <TouchableOpacity style={styles.imagePicker} onPress={handlePickImage}>
         {imageUrl ? (
-          <Image source={{ uri: imageUrl }} style={styles.image} resizeMode="cover" />
+          <Image source={{ uri: toImageUri(imageUrl) }} style={styles.image} resizeMode="cover" />
         ) : (
           <Text style={styles.imagePickerText}>+ Add Photo</Text>
         )}

@@ -1,6 +1,7 @@
 import { View, Text, Image, TouchableOpacity, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import RecipeActions from './RecipeActions';
+import { toImageUri } from '../utils/imageUri';
 
 type Props = {
   id: string;
@@ -23,7 +24,7 @@ export default function RecipeCard({ id, title, image, isMyRecipe, isFavorited, 
     >
       <View>
         {image ? (
-          <Image source={{ uri: image }} style={styles.image} resizeMode="cover" />
+          <Image source={{ uri: toImageUri(image) }} style={styles.image} resizeMode="cover" />
         ) : (
           <View style={styles.imagePlaceholder} />
         )}

@@ -11,6 +11,7 @@ import { useAuth } from '../../../contexts/AuthContext';
 import { useSavedRecipesBrowser, SavedRecipe, SavedRecipeSection, FolderItem } from '../../../hooks/useSavedRecipesBrowser';
 import { writeMealSnapshot } from '../../../lib/widgetSnapshot';
 import { fromDateKey, toDateKey } from '../../../utils/dateKey';
+import { toImageUri } from '../../../utils/imageUri';
 
 const MEAL_TYPES = ['Breakfast', 'Lunch', 'Dinner', 'Snacks'] as const;
 const API_KEY = process.env.EXPO_PUBLIC_SPOONACULAR_API_KEY ?? '';
@@ -256,7 +257,7 @@ export default function MealPlannerScreen() {
                     {meal ? (
                       <View style={styles.mealFilled}>
                         {meal.image ? (
-                          <Image source={{ uri: meal.image }} style={styles.mealImage} resizeMode="cover" />
+                          <Image source={{ uri: toImageUri(meal.image) }} style={styles.mealImage} resizeMode="cover" />
                         ) : (
                           <View style={styles.mealImagePlaceholder} />
                         )}
@@ -296,7 +297,7 @@ export default function MealPlannerScreen() {
               </View>
               <View style={styles.servingsBody}>
                 {pendingRecipe.image ? (
-                  <Image source={{ uri: pendingRecipe.image }} style={styles.servingsImage} resizeMode="cover" />
+                  <Image source={{ uri: toImageUri(pendingRecipe.image) }} style={styles.servingsImage} resizeMode="cover" />
                 ) : (
                   <View style={styles.servingsImagePlaceholder} />
                 )}
@@ -380,7 +381,7 @@ export default function MealPlannerScreen() {
                   renderItem={({ item }) => (
                     <TouchableOpacity style={styles.pickerItemCard} onPress={() => selectRecipe(item)}>
                       {item.image ? (
-                        <Image source={{ uri: item.image }} style={styles.pickerItemImage} resizeMode="cover" />
+                        <Image source={{ uri: toImageUri(item.image) }} style={styles.pickerItemImage} resizeMode="cover" />
                       ) : (
                         <View style={styles.pickerItemImagePlaceholder} />
                       )}

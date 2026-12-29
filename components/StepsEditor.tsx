@@ -3,6 +3,7 @@ import { Ionicons } from '@expo/vector-icons';
 import EditableLinesList from './EditableLinesList';
 import { usePickImageBase64 } from '../hooks/usePickImageBase64';
 import type { EditableStep, StepsEditorState } from '../hooks/useStepsEditor';
+import { toImageUri } from '../utils/imageUri';
 
 interface Props {
   editor: StepsEditorState;
@@ -56,7 +57,7 @@ export default function StepsEditor({ editor }: Props) {
             <View style={styles.imageRow}>
               {line.imageUrl ? (
                 <View style={styles.imagePreviewWrap}>
-                  <Image source={{ uri: line.imageUrl }} style={styles.imagePreview} />
+                  <Image source={{ uri: toImageUri(line.imageUrl) }} style={styles.imagePreview} />
                   <TouchableOpacity style={styles.imageRemoveBtn} onPress={() => updateStepImage(index, undefined)}>
                     <Ionicons name="close" size={14} color="#fff" />
                   </TouchableOpacity>
